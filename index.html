@@ -1,0 +1,1126 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>本地图片水印工具</title>
+<style>
+  :root{font-family:system-ui,-apple-system,"Segoe UI",sans-serif;color:#20283a;background:#f3f5fa;line-height:1.45}
+  *{box-sizing:border-box} body{margin:0} button,input,select{font:inherit} button{cursor:pointer}
+  header{background:#fff;border-bottom:1px solid #dfe4ee;padding:18px 24px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+  h1{font-size:20px;margin:0} header p{font-size:13px;color:#627088;margin:4px 0 0}
+  main{max-width:1600px;margin:auto;display:grid;grid-template-columns:340px minmax(0,1fr);gap:18px;padding:18px}
+  .panel,.preview{background:#fff;border:1px solid #e0e5ef;border-radius:14px;box-shadow:0 4px 18px #2536560b}
+  .panel{padding:18px;align-self:start;min-width:0} h2{font-size:15px;margin:0 0 10px}
+  .group{min-width:0}.group+.group{border-top:1px solid #edf0f5;margin-top:12px;padding-top:12px}
+  summary{cursor:pointer;font-size:15px;font-weight:600;user-select:none} .group[open]>summary,.subgroup[open]>summary{margin-bottom:10px}
+  .subgroup{border:1px solid #e4e9f2;border-radius:8px;padding:9px;min-width:0}.subgroup>summary{font-size:13px}
+  .layout-tabs{display:none}
+  body.horizontal main{display:flex;flex-direction:column}
+  .horizontal .panel{width:100%;max-height:min(52vh,520px);overflow-y:auto}
+  .horizontal .layout-tabs{display:flex;flex-wrap:wrap;gap:6px;position:sticky;top:-18px;z-index:2;background:#fff;padding:0 0 10px}
+  .layout-tabs button{flex:none;white-space:nowrap}.layout-tabs button[aria-selected=true]{color:#284ebd;background:#edf2ff;border-color:#6283e9;font-weight:600}
+  .horizontal .group:not([open]){display:none}.horizontal .group+.group{border-top:0;margin:0;padding:0}
+  .horizontal .group>summary{display:none}.horizontal #layerEditor>.stack{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}
+  .horizontal .preview{width:100%}
+  .stack{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;min-width:0} .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  label{font-size:13px;color:#46536a} .field{display:grid;gap:4px;min-width:0} .two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  input[type=number],input[type=text],select{width:100%;min-width:0;padding:8px;border:1px solid #cad3e2;border-radius:7px;background:#fff;color:#20283a}
+  input[type=range]{width:100%;accent-color:#4169e1} input[type=checkbox]{accent-color:#4169e1}
+  input[type=file]{font-size:12px;width:100%;color:#52617a} input[type=file]::file-selector-button,button{border:1px solid #c8d2e3;background:#fff;border-radius:7px;padding:8px 11px;color:#263957}
+  button:hover,input[type=file]::file-selector-button:hover{background:#f1f5ff}
+  button.primary{background:#355fda;color:white;border-color:#355fda;font-weight:600} button.primary:hover{background:#294fbe}
+  button:disabled{opacity:.5;cursor:not-allowed} .modes{display:grid;grid-template-columns:repeat(3,1fr);gap:5px}
+  .modes button{padding:8px 4px;font-size:13px}.modes button[aria-pressed=true]{color:#284ebd;background:#edf2ff;border-color:#6283e9;font-weight:600}
+  .hint,.meta{font-size:12px;color:#68778e;margin:0;overflow-wrap:anywhere}.note{font-size:12px;background:#f2f6ff;border-radius:7px;padding:9px;color:#405b8f}
+  .preview{min-width:0;padding:16px;align-self:start}.preview-head{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px}.preview-head h2{margin:0}
+  .stage{min-height:300px;display:flex;justify-content:center;align-items:center;padding:16px;overflow:auto;background-color:#e9edf4;background-image:linear-gradient(45deg,#dce2ec 25%,transparent 25%),linear-gradient(-45deg,#dce2ec 25%,transparent 25%),linear-gradient(45deg,transparent 75%,#dce2ec 75%),linear-gradient(-45deg,transparent 75%,#dce2ec 75%);background-size:20px 20px;background-position:0 0,0 10px,10px -10px,-10px 0;border-radius:9px}
+  .canvas-wrap{position:relative;line-height:0;max-width:100%;touch-action:none;user-select:none}.canvas-wrap canvas{display:block;width:100%;height:auto}.canvas-wrap.draggable{cursor:move}
+  .selection{position:absolute;border:2px solid #fff;outline:1px solid #315ee9;pointer-events:none;display:none}
+  .selection.circle{border-radius:50%}.selection.circle .handle{left:100%;top:100%;right:auto;bottom:auto;transform:translate(-15%,-15%)}
+  .handle{position:absolute;right:-11px;bottom:-11px;width:20px;height:20px;border:2px solid white;outline:1px solid #315ee9;border-radius:50%;background:#315ee9;pointer-events:auto;cursor:nwse-resize;touch-action:none}
+  .status{font-size:13px;color:#a33c29;min-height:1.5em;margin:10px 0 0;white-space:pre-wrap}
+  dialog{width:min(900px,96vw);max-height:94vh;border:0;border-radius:14px;padding:18px;color:#20283a;box-shadow:0 12px 50px #0005}
+  dialog::backdrop{background:#172035b3}.picker-stage{display:flex;justify-content:center;align-items:center;overflow:auto;background-color:#e9edf4;background-image:linear-gradient(45deg,#dce2ec 25%,transparent 25%),linear-gradient(-45deg,#dce2ec 25%,transparent 25%),linear-gradient(45deg,transparent 75%,#dce2ec 75%),linear-gradient(-45deg,transparent 75%,#dce2ec 75%);background-size:20px 20px;background-position:0 0,0 10px,10px -10px,-10px 0;border-radius:8px}
+  #pickerCanvas{display:block;max-width:100%;max-height:60vh;width:auto;height:auto;cursor:crosshair;touch-action:manipulation}
+  .layer-list{display:grid;grid-template-columns:minmax(0,1fr);gap:6px;min-width:0;container-type:inline-size}
+  .layer-row{display:flex;flex-wrap:wrap;gap:4px;align-items:center;min-width:0}
+  .layer-row .layer-select{flex:1 1 90px;min-width:0;min-height:44px;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .layer-actions{display:flex;flex:0 1 auto;flex-wrap:wrap;gap:3px;min-width:0;max-width:100%}
+  .layer-actions button{width:44px;height:44px;flex:none;padding:0}
+  @container (max-width: 400px){.layer-row .layer-select{flex-basis:100%}}
+  .layer-select[aria-pressed=true]{background:#edf2ff;border-color:#6283e9;color:#284ebd;font-weight:600}
+  .asset-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(120px,100%),1fr));gap:10px;overflow:auto;max-height:62vh}.asset-card{min-width:0;text-align:left;padding:6px;font-size:12px;overflow-wrap:anywhere}.asset-card img{display:block;width:100%;height:90px;object-fit:contain;background:repeating-conic-gradient(#e0e5ed 0% 25%,#fff 0% 50%) 0 0/16px 16px}.asset-card span{display:block;margin-top:4px}
+  [hidden]{display:none!important}
+  @media(max-width:760px){header{padding:14px 16px}main{display:flex;flex-direction:column-reverse;padding:10px;gap:10px}.panel,.preview{width:100%;padding:14px}.stage{min-height:200px;padding:10px}.horizontal .layout-tabs{top:-14px}}
+  @media(max-width:700px){.horizontal #layerEditor>.stack{grid-template-columns:1fr}}
+  @media(max-width:600px){.horizontal .layout-tabs{flex-wrap:wrap;overflow-x:visible}.horizontal .layout-tabs button{font-size:12px;padding:7px 6px}}
+  :root{color:#243b3d;background:#f2f1e9;font-family:"Segoe UI","Microsoft YaHei",sans-serif}
+  body{background:radial-gradient(ellipse at 85% 0%,#dce9df 0,transparent 42%),#f2f1e9}
+  header{background:#f9f8f2;border-bottom:1px solid #d5ded6}
+  h1{letter-spacing:.08em;font-family:Georgia,"Microsoft YaHei",serif;color:#173f3a}
+  header p,.hint,.meta{color:#71827b}
+  .panel,.preview{border-color:#dbe3da;background:#fffef9;box-shadow:0 10px 28px #24473d10}
+  button,input[type=file]::file-selector-button{border-color:#cddbd1;color:#305950;background:#fffef9}
+  button:hover,input[type=file]::file-selector-button:hover{background:#e8f1e8}
+  button.primary{background:#286c5d;border-color:#286c5d}button.primary:hover{background:#1e574a}
+  input[type=range],input[type=checkbox]{accent-color:#287564}
+  input[type=number],input[type=text],select{border-color:#cadbd0;color:#243b3d}
+  .subgroup{border-color:#e0e9df;background:#fafcf7}
+  .modes button[aria-pressed=true],.layer-select[aria-pressed=true]{color:#1f6253;background:#e6f2e8;border-color:#6a9d8b}
+  .horizontal .layout-tabs{gap:3px;background:#fffef9;border-bottom:1px solid #c9d9cc;padding:0 0 0 4px;align-items:end}
+  .layout-tabs button{border-radius:11px 11px 0 0;background:#e8eee5;border-color:#d6e0d4;padding:10px 16px}
+  .layout-tabs button[aria-selected=true]{color:#205d4f;background:#fffef9;border-color:#91b5a3;border-bottom-color:#fffef9;position:relative;top:1px}
+  .horizontal .group[open]{padding-top:14px}
+  #layoutToggle{width:44px;height:44px;padding:0;font-size:23px;line-height:1;border-radius:12px}
+  .background-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(85px,100%),1fr));gap:8px;max-height:210px;overflow-y:auto;padding:2px 0 5px;min-width:0}
+  .background-card{padding:5px;text-align:left;font-size:11px;min-width:0}
+  .background-card img{width:100%;height:62px;object-fit:contain;display:block;background:#e7eee6;border-radius:5px}
+  .background-card span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:3px}
+  .background-card[aria-pressed=true]{border-color:#39816b;background:#e8f3e8}
+  a.download-ready{display:block;text-align:center;padding:10px;border-radius:8px;background:#286c5d;color:#fff;font-weight:600}
+  .batch-list{display:grid;gap:6px;max-height:240px;overflow-y:auto;min-width:0}
+  .batch-item{display:flex;align-items:center;gap:8px;min-width:0;padding:7px;border:1px solid var(--line);border-radius:8px}
+  .batch-item span{flex:1;min-width:0;overflow-wrap:anywhere;font-size:13px}
+  .batch-item a{flex:none;padding:8px 10px;border:1px solid var(--line-strong);border-radius:7px;color:var(--accent-dark);background:#fff;text-decoration:none}
+  .header-actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+  #autoCollapse{min-height:44px;padding:7px 10px}
+  #autoCollapse[aria-pressed=true]{background:#e6f2e8;border-color:#6a9d8b}
+  .help-button{width:28px;height:28px;min-width:28px;border-radius:50%;padding:0;font-weight:700;line-height:1}
+  .help-popover{position:fixed;z-index:1001;width:min(320px,calc(100vw - 20px));max-height:70vh;overflow:auto;padding:12px;border:1px solid #a9c2b2;border-radius:10px;background:#fffef9;color:#243b3d;box-shadow:0 6px 24px #243b3d33;font-size:13px;line-height:1.55}
+  .compact main{gap:10px;padding:10px}
+  .compact .panel{max-height:calc(100dvh - var(--header-height,70px) - 20px);overflow-y:auto}
+  .compact .group+.group{margin-top:6px;padding-top:6px}
+  .compact .preview{padding:10px}
+  .compact .preview-head{margin-bottom:6px}
+  .compact .stage{min-height:0;padding:10px}
+  .compact .canvas-wrap{width:min(100%,var(--preview-width,1200px))!important}
+  .compact .status:empty{display:none}
+  .compact.horizontal .panel{max-height:min(45dvh,520px)}
+  @media(max-width:760px){.compact main{gap:8px;padding:8px}.compact .panel{max-height:40dvh}.compact.horizontal .panel{max-height:45dvh}}
+  @media(max-width:400px){header{padding:8px 10px;gap:4px}h1{font-size:16px;letter-spacing:0}.header-actions{gap:4px}#autoCollapse{padding:6px;min-height:40px}#layoutToggle{width:40px;height:40px}}
+
+  /* Image-first workbench */
+  :root{
+    --ink:#242638;--muted:#555c71;--accent:#4d428d;--accent-dark:#352b70;
+    --paper:#f5f3ef;--surface:#fffefa;--surface-alt:#f4f2f8;
+    --line:#d8d6df;--line-strong:#a7a5b8;--focus:#5542c5;
+    color:var(--ink);background:var(--paper);font-family:system-ui,-apple-system,"Segoe UI","Microsoft YaHei",sans-serif;
+  }
+  body{background:var(--paper)}
+  header{min-height:64px;padding:10px 20px;background:#fffefa;border-bottom:1px solid var(--line);gap:10px}
+  h1{font-family:inherit;font-size:18px;font-weight:750;letter-spacing:.02em;color:var(--ink)}
+  h1::before{content:"";display:inline-block;width:10px;height:10px;margin-right:10px;border:2px solid var(--accent);border-radius:3px;transform:rotate(45deg)}
+  main{max-width:1800px;grid-template-columns:352px minmax(0,1fr);gap:12px;padding:12px}
+  .panel,.preview{background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:0 3px 14px #23223b0a}
+  .panel{padding:16px}.preview{padding:14px}
+  h2{color:var(--ink);font-size:15px;letter-spacing:.01em}
+  .group+.group{border-color:var(--line);margin-top:8px;padding-top:8px}
+  summary{min-height:36px;display:flex;align-items:center;gap:8px;list-style:none;color:var(--ink)}
+  summary::-webkit-details-marker{display:none}
+  summary::before{content:"";width:7px;height:7px;flex:none;border-right:1.6px solid currentColor;border-bottom:1.6px solid currentColor;transform:rotate(-45deg);margin:0 5px 0 2px}
+  details[open]>summary::before{transform:rotate(45deg);margin-top:-4px}
+  .group[open]>summary,.subgroup[open]>summary{margin-bottom:8px}
+  .subgroup{background:#faf9fc;border:1px solid #e5e3eb;border-radius:8px;padding:6px 10px}
+  .subgroup>summary{font-size:13px;font-weight:650}
+  .stack{gap:8px}.row{gap:8px}
+  label{color:#41465a;font-size:13px;font-weight:550}
+  .hint,.meta{color:var(--muted)}
+  input[type=number],input[type=text],select{min-height:40px;background:#fff;border:1px solid #bcbaca;border-radius:7px;color:var(--ink)}
+  input[type=range],input[type=checkbox]{accent-color:var(--accent)}
+  input[type=file]{min-width:0;color:var(--muted)}
+  button,input[type=file]::file-selector-button{
+    border:1px solid #c2c0cf;border-radius:8px;background:#fff;color:#34334c;
+    transition:background-color .15s ease,border-color .15s ease,color .15s ease;
+  }
+  button:not(.help-button),input[type=file]::file-selector-button{min-height:40px}
+  button:hover,input[type=file]::file-selector-button:hover{background:#f1eff9;border-color:#8f88b4}
+  button:active,input[type=file]::file-selector-button:active{background:#e8e4f6}
+  button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible,a:focus-visible{
+    outline:3px solid var(--focus);outline-offset:2px;
+  }
+  button.primary,a.download-ready{background:var(--accent-dark);border-color:var(--accent-dark);color:#fff}
+  button.primary:hover,a.download-ready:hover{background:#4b3b91;color:#fff}
+  .modes button[aria-pressed=true],.layer-select[aria-pressed=true],.background-card[aria-pressed=true]{
+    color:#332670;background:#eae7f8;border-color:#7167a5;
+  }
+  .modes button[aria-pressed=true]{box-shadow:inset 0 -2px 0 var(--accent)}
+  .layer-row{padding:7px;background:#f8f7fb;border:1px solid #e3e1e9;border-radius:9px}
+  .layer-row .layer-select{background:#fff}
+  .layer-actions{gap:5px}
+  .layer-actions button{width:44px;height:44px;color:#49465f}
+  .layer-actions svg{display:block;width:18px;height:18px;margin:auto;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+  .background-card{background:#fff;border-color:#d3d0df}
+  .background-card img{background:#eceaf0}
+  .background-grid{grid-template-columns:repeat(auto-fill,minmax(min(76px,100%),1fr))}
+  .background-card img{height:48px}
+  .background-card span{font-size:12px}
+  .horizontal .layout-tabs{background:var(--surface);border-color:#b9b4c8;gap:4px;padding-left:4px}
+  .layout-tabs button{min-height:42px;padding:8px 16px;color:#45425a;background:#eae8ef;border-color:#cfcbd9;border-radius:9px 9px 0 0}
+  .layout-tabs button[aria-selected=true]{color:#362b76;background:var(--surface);border-color:#9c94b8;border-bottom-color:var(--surface);box-shadow:inset 0 3px var(--accent)}
+  .horizontal .group[open]{padding-top:12px}
+  .preview-head{margin-bottom:10px}.preview-head .meta{font-variant-numeric:tabular-nums}
+  .stage,.picker-stage{
+    background-color:#edecef;
+    background-image:linear-gradient(45deg,#dedde3 25%,transparent 25%),linear-gradient(-45deg,#dedde3 25%,transparent 25%),linear-gradient(45deg,transparent 75%,#dedde3 75%),linear-gradient(-45deg,transparent 75%,#dedde3 75%);
+    background-size:24px 24px;background-position:0 0,0 12px,12px -12px,-12px 0;border-radius:8px;
+  }
+  .canvas-wrap canvas{box-shadow:0 4px 20px #24243438}
+  .selection{outline-color:var(--accent)}.handle{background:var(--accent);outline-color:var(--accent)}
+  dialog{background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:12px;box-shadow:0 20px 70px #17142a4d}
+  dialog::backdrop{background:#201c35b3}
+  .asset-card{border-color:#d6d3e0}.asset-card img{border-radius:5px}
+  .help-button{width:36px;height:36px;min-width:36px;border-radius:50%;font-size:14px;color:var(--accent-dark)}
+  .help-popover{border-color:#aaa4c1;background:var(--surface);color:var(--ink)}
+  #autoCollapse[aria-pressed=true]{background:#eae7f8;border-color:#8e83b6;color:#352b70}
+  #layoutToggle{border-radius:8px;font-size:22px}
+  .status{color:#a12727}
+  @media(max-width:760px){
+    header{padding:8px 12px}.panel,.preview{padding:12px}
+    .horizontal .layout-tabs{top:-12px}
+    .compact .panel{max-height:52dvh}
+    input[type=number],input[type=text],select{font-size:16px}
+  }
+  @media(max-width:400px){header{padding:8px 10px}h1{font-size:16px}#autoCollapse,#layoutToggle{min-height:40px}}
+  @media(pointer:coarse){
+    button:not(.help-button),input[type=file]::file-selector-button,summary{min-height:44px}
+    .help-button{width:44px;height:44px;min-width:44px}
+    #layoutToggle{width:44px;height:44px}
+  }
+  @media(prefers-reduced-motion:reduce){button,input[type=file]::file-selector-button{transition:none}}
+</style>
+</head>
+<body class="compact">
+<header inert><h1>本地图片水印工具</h1><div class="header-actions"><button class="help-button" type="button" data-help="privacy" aria-label="隐私与设置说明" aria-expanded="false">!</button><button id="autoCollapse" type="button" aria-pressed="true" aria-label="关闭自动收起" title="关闭自动收起">自动</button><button id="layoutToggle" type="button" aria-pressed="false" aria-label="切换至上方横向布局" title="切换至上方横向布局">^</button></div></header>
+<p id="startupStatus" class="status" role="status" aria-live="polite">正在加载默认水印……</p>
+<main inert>
+  <aside class="panel">
+    <div class="layout-tabs" role="tablist" aria-label="功能">
+      <button id="tabBackground" type="button" role="tab" aria-controls="backgroundGroup">背景图片</button>
+      <button id="tabLayers" type="button" role="tab" aria-controls="layersGroup">图层</button>
+      <button id="tabEditor" type="button" role="tab" aria-controls="layerEditor">编辑图层</button>
+      <button id="tabExport" type="button" role="tab" aria-controls="exportGroup">导出</button>
+    </div>
+    <details class="group" id="backgroundGroup" open><summary>背景图片</summary><div class="stack">
+      <label class="field">背景图片（可多选，最多 100 张）<input id="backgroundFile" type="file" multiple accept="image/png,image/jpeg,image/webp,image/gif,image/bmp"></label>
+      <button id="defaultBackground" type="button">使用默认背景</button>
+      <p class="meta" id="backgroundInfo"></p>
+      <div class="background-grid" id="backgroundList" aria-label="背景图片列表"></div>
+    </div></details>
+    <details class="group" id="layersGroup" open><summary>图层 <span id="layerCount"></span></summary><div class="stack">
+      <label class="field">新建图层作用范围<select id="newLayerScope"><option value="global">所有背景（公共）</option><option value="local">仅当前背景</option></select></label>
+      <div class="row"><button id="addWatermark" type="button">添加水印图层</button><button id="addMosaic" type="button">添加马赛克条</button><button id="addErase" type="button">添加擦脸图层</button></div>
+      <div class="layer-list" id="layerList"></div>
+      <button class="help-button" type="button" data-help="layers" aria-label="图层作用范围说明" aria-expanded="false">!</button>
+    </div></details>
+    <details class="group" id="layerEditor" open><summary id="editorTitle">编辑图层</summary><div class="stack">
+      <details class="subgroup" id="watermarkControls" open><summary>水印图片与方式</summary><div class="stack">
+      <label class="field">水印图片（支持透明 PNG）<input id="watermarkFile" type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/bmp"></label>
+      <div class="row"><button id="defaultWatermark" type="button">使用默认水印</button><button id="openLibrary" type="button">选择素材</button></div>
+      <p class="meta" id="watermarkInfo"></p>
+      <div class="modes" role="group" aria-label="水印方式">
+        <button type="button" data-mode="border" aria-pressed="false">边框水印</button>
+        <button type="button" data-mode="tile" aria-pressed="true">全屏平铺</button>
+        <button type="button" data-mode="single" aria-pressed="false">单个水印</button>
+      </div>
+      </div></details>
+      <details class="subgroup" id="appearanceControls" open><summary>外观</summary><div class="stack">
+      <label class="field">图层不透明度 <span id="opacityValue"></span><input id="opacity" type="range" min="0" max="100" value="65"></label>
+      <label class="field" id="blendLabel">水印混合模式
+        <select id="blendMode"><option value="source-over">正常</option><option value="overlay">叠加 / 覆盖（Overlay）</option><option value="multiply">正片叠底</option><option value="screen">滤色</option><option value="darken">变暗</option><option value="lighten">变亮</option><option value="soft-light">柔光</option></select>
+      </label>
+      <label class="field" id="blockLabel" hidden>马赛克块大小（像素）<input id="blockSize" type="number" min="1" max="512" value="20"></label>
+      </div></details>
+      <details class="subgroup" id="eraseControls" open hidden><summary>羽化</summary><div class="stack">
+        <label class="field">圆内边缘羽化 <span id="featherValue"></span><input id="feather" type="range" min="0" max="100" step="1" value="25"></label>
+      </div></details>
+      <details class="subgroup" id="sizeControls" open><summary>尺寸</summary><div class="stack">
+        <div class="two">
+          <label class="field"><span id="widthLabel">宽度（像素）</span><input id="markWidth" type="number" min="1" max="16384" step="1" value="200"></label>
+          <label class="field" id="heightLabel">高度（像素）<input id="markHeight" type="number" min="1" max="16384" step="1" value="200"></label>
+        </div>
+        <label id="lockLabel"><input id="lockRatio" type="checkbox" checked> 锁定水印原图比例</label>
+        <p id="widthRatio" class="meta"></p>
+      </div></details>
+      <details class="subgroup" id="tileControls" open><summary>平铺与着色</summary><div class="stack">
+        <div class="two">
+          <label class="field">水平间隔（像素）<input id="gapX" type="number" min="0" max="100000" step="1" value="0"></label>
+          <label class="field">垂直间隔（像素）<input id="gapY" type="number" min="0" max="100000" step="1" value="0"></label>
+        </div>
+        <label class="field">错位方向
+          <select id="offsetDirection"><option value="horizontal">横向（逐行偏移）</option><option value="vertical">竖向（逐列偏移）</option></select>
+        </label>
+        <label class="field">错位比例
+          <select id="offset"><option value="0">不偏移</option><option value="0.5">1/2 个步长</option><option value="0.3333333333333333">1/3 个步长</option><option value="0.25">1/4 个步长</option></select>
+        </label>
+        <label class="field">水印着色规律（可选）
+          <select id="colorMode"><option value="original">原图颜色</option><option value="bw">黑白交替</option><option value="rgb">红绿蓝循环</option><option value="custom">自定义颜色循环</option></select>
+        </label>
+        <div class="stack" id="customColorsLabel" hidden>
+          <label class="field">颜色列表（例如 #000000, #ffffff）
+            <input id="customColors" type="text" value="#000000, #ffffff" spellcheck="false">
+          </label>
+          <div class="row"><button id="pickBackground" type="button">从背景原图取色</button><button id="pickWatermark" type="button">从水印原图取色</button></div>
+        </div>
+      </div></details>
+      <details class="subgroup" id="singleControls" open hidden><summary>位置</summary><div class="stack">
+        <div class="two">
+          <label class="field">左侧 X（像素）<input id="posX" type="number" min="-100000" max="100000" step="1" value="100"></label>
+          <label class="field">顶部 Y（像素）<input id="posY" type="number" min="-100000" max="100000" step="1" value="100"></label>
+        </div>
+        <button id="centerMark" type="button">居中图层</button>
+      </div></details>
+    </div></details>
+    <details class="group" id="exportGroup" open><summary>导出</summary><div class="stack">
+      <label class="field">图片格式<select id="format"><option value="image/png">PNG（保留透明背景）</option><option value="image/jpeg">JPG（透明区域填充白色）</option></select></label>
+      <button id="download" class="primary" type="button">下载合成图片</button>
+      <button id="batchImages" type="button" disabled>生成批量图片</button>
+      <div id="batchImagesReady" class="stack" hidden>
+        <p id="batchImagesProgress" class="meta" role="status" aria-live="polite"></p>
+        <p class="meta">点击每张图片的“下载”；若未保存，可点击“打开”后长按图片保存。浏览器无法确认保存是否成功。</p>
+        <div id="batchImageList" class="batch-list" aria-label="批量图片下载列表"></div>
+      </div>
+      <button id="batchDownload" type="button" disabled>生成 ZIP（备用）</button>
+      <a class="download-ready" id="batchReady" hidden download="水印图片.zip">下载批量图片 ZIP</a>
+      <button class="help-button" type="button" data-help="export" aria-label="导出说明与限制" aria-expanded="false">!</button>
+    </div></details>
+  </aside>
+  <section class="preview">
+    <div class="preview-head"><h2>效果预览</h2><span class="meta" id="previewInfo"></span></div>
+    <div class="stage"><div class="canvas-wrap" id="canvasWrap">
+      <canvas id="previewCanvas" aria-label="水印效果预览"></canvas>
+      <div class="selection" id="selection"><div class="handle" id="handle" title="拖动调整大小" aria-label="拖动调整水印大小"></div></div>
+    </div></div>
+    <p class="status" id="status" role="status" aria-live="polite"></p>
+  </section>
+</main>
+<dialog id="libraryDialog" aria-labelledby="libraryTitle">
+  <div class="stack">
+    <div class="preview-head"><h2 id="libraryTitle">选择水印素材</h2><button id="closeLibrary" type="button">关闭</button></div>
+    <button class="help-button" type="button" data-help="library" aria-label="素材说明" aria-expanded="false">!</button>
+    <label class="field">添加或刷新文件夹（选择 shuiyin；刷新页面后需重新选择）<input id="assetFolder" type="file" webkitdirectory multiple accept="image/*"></label>
+    <p class="meta" id="libraryInfo"></p>
+    <div class="asset-grid" id="assetGrid"></div>
+  </div>
+</dialog>
+<dialog id="pickerDialog" aria-labelledby="pickerTitle">
+  <div class="stack">
+    <div class="preview-head"><h2 id="pickerTitle">从原图取色</h2><button id="closePicker" type="button">取消</button></div>
+    <button class="help-button" type="button" data-help="picker" aria-label="取色说明" aria-expanded="false">!</button>
+    <div class="picker-stage"><canvas id="pickerCanvas" aria-label="点击或触摸原图取色"></canvas></div>
+    <p class="status" id="pickerStatus" role="status" aria-live="polite"></p>
+  </div>
+</dialog>
+<div class="help-popover" id="helpPopover" role="note" hidden></div>
+<dialog id="deleteVersionDialog" aria-labelledby="deleteVersionTitle">
+  <h2 id="deleteVersionTitle">删除当前背景的独立版本</h2>
+  <p>是否恢复显示原公共图层？</p>
+  <div class="row"><button id="deleteRestore" type="button">删除并恢复公共层</button><button id="deleteHide" type="button">删除，不恢复</button><button id="deleteCancel" type="button">取消</button></div>
+</dialog>
+<dialog id="batchDialog" aria-labelledby="batchTitle"><h2 id="batchTitle">正在处理图片</h2><p id="batchProgress" role="status" aria-live="polite"></p></dialog>
+<script src="watermark-assets.js"></script>
+<script>
+(() => {
+  "use strict";
+  const $ = id => document.getElementById(id);
+  const controls = ["markWidth","markHeight","gapX","gapY","posX","posY"];
+  const limits = {markWidth:[1,16384],markHeight:[1,16384],gapX:[0,100000],gapY:[0,100000],posX:[-100000,100000],posY:[-100000,100000]};
+  const MAX_DIMENSION = 16384, MAX_PIXELS = 40000000, MAX_TILES = 20000, MAX_TINT_PIXELS = 16000000, PREVIEW_EDGE = 1600;
+  const layerKeys = new Set(["mode","watermark","markName","width","height","x","y","gapX","gapY","offset","offsetDirection","opacity","blendMode","lock","colorMode","customColors","blockSize","feather"]);
+  const app = {background:null,bgName:"默认背景",renderError:"",busy:false,drag:null};
+  let layers=[], selected=null, renderLayer=null, layerSerial=0;
+  const fallback={mode:"tile",watermark:null,markName:"",width:200,height:200,x:100,y:100,gapX:0,gapY:0,offset:0,offsetDirection:"horizontal",opacity:.65,blendMode:"source-over",lock:true,colorMode:"original",customColors:"#000000, #ffffff",blockSize:20,feather:25};
+  const state=new Proxy(app,{get(target,key){return layerKeys.has(key)?(renderLayer || selected || fallback)[key]:target[key];},set(target,key,value){if(layerKeys.has(key)) (renderLayer || selected || fallback)[key]=value;else target[key]=value;return true;}});
+  const canvas = $("previewCanvas"), ctx = canvas.getContext("2d"), wrap = $("canvasWrap");
+  let scheduled = 0, loadTokens = {background:0};
+  let backgrounds=[],currentBackground=0,batchUrl=null,batchImageUrls=[],backgroundLoading=false,pendingWatermarks=0,backgroundSerial=0,renderBackground=null;
+  const currentEntry=()=>renderBackground || backgrounds[currentBackground];
+  function effectiveLayers(entry=currentEntry()) {
+    if(!entry) return [];
+    const locals=layers.filter(layer=>layer.backgroundId===entry.id);
+    const overridden=new Set(locals.map(layer=>layer.overrideOf).filter(Boolean));
+    const available=layers.filter(layer=>layer.backgroundId===entry.id || (!layer.backgroundId && !overridden.has(layer.id) && !(entry.hiddenGlobals || []).includes(layer.id)));
+    if(!entry.order) return available;
+    const rank=new Map(entry.order.map((id,i)=>[id,i]));
+    return available.map((layer,i)=>({layer,i})).sort((a,b)=>{
+      const ai=rank.has(a.layer.id)?rank.get(a.layer.id):entry.order.length+a.i;
+      const bi=rank.has(b.layer.id)?rank.get(b.layer.id):entry.order.length+b.i;
+      return ai-bi;
+    }).map(item=>item.layer);
+  }
+  function updateSelectedForBackground() {
+    const available=effectiveLayers();
+    if(selected && !available.includes(selected)) {
+      selected=available.find(layer=>layer.overrideOf===selected.id || layer.id===selected.overrideOf) || available[available.length-1] || null;
+    } else if(!selected) selected=available[available.length-1] || null;
+    syncMode();syncInputs();updateLayers();
+  }
+  function setBackgroundLoading(value) {
+    backgroundLoading=value;
+    $("download").disabled=value || pendingWatermarks>0 || state.busy || !!state.renderError;
+    $("batchDownload").disabled=value || pendingWatermarks>0 || state.busy || !!state.renderError || backgrounds.filter(entry=>!entry.isDefault).length<2;
+    $("batchImages").disabled=$("batchDownload").disabled;
+  }
+  const groups=[...document.querySelectorAll(".panel > .group")], tabs=[...document.querySelectorAll(".layout-tabs [role=tab]")];
+  const subgroups=[...document.querySelectorAll("#layerEditor .subgroup")];
+  let activeTab="layerEditor", sidebarOpen={},autoCollapse=true;
+  const helpText={
+    privacy:"图片仅在本地处理，不会上传；关闭页面后设置不会保存。",
+    export:"批量生成不含默认背景，最多 512 MB；可逐张下载或选择 ZIP。下载是否保存由浏览器决定。修改图片、切换背景或格式后须重新生成。平铺和单个水印按背景面积等比缩放，单个水印中心保持相对位置，不同画幅的平铺数量可能不同。重新选择背景会替换列表。导出使用背景原始像素尺寸；图片限单边 16384 像素、总计 4000 万像素；可见图层平铺估算合计不超过 2 万个，着色水印单层缓存不超过 1600 万像素。",
+    library:"01 / 02 / 03 仅作类别提示。新素材需选择文件夹，刷新后需重新选择。",
+    picker:"完全透明的像素无法取色；半透明像素仅取颜色。自定义颜色最多 12 色。",
+    layers:"公共图层作用于所有背景；锁定会创建当前背景的可编辑独立版本。删除独立版本时可选择是否恢复公共层；不恢复后可手动找回。擦脸层仅作用于当前背景，擦除其下方水印而保留马赛克；羽化向圆内延伸。删除公共层不删除独立版本。排序仅影响当前背景；每张背景最多 10 层。重新选择背景会替换背景列表及其独立图层。"
+  };
+  let helpOwner=null;
+  function closeHelp() {
+    if(helpOwner) {helpOwner.setAttribute("aria-expanded","false");helpOwner.removeAttribute("aria-describedby");}
+    helpOwner=null;$("helpPopover").hidden=true;document.body.appendChild($("helpPopover"));
+  }
+  document.querySelectorAll("[data-help]").forEach(button=>{button.setAttribute("aria-controls","helpPopover");button.addEventListener("click",()=>{
+    if(helpOwner===button) {closeHelp();return;}
+    closeHelp();helpOwner=button;button.setAttribute("aria-expanded","true");button.setAttribute("aria-describedby","helpPopover");
+    const bubble=$("helpPopover");(button.closest("dialog") || document.body).appendChild(bubble);
+    bubble.textContent=helpText[button.dataset.help];bubble.hidden=false;
+    const rect=button.getBoundingClientRect(),width=bubble.offsetWidth,height=bubble.offsetHeight;
+    bubble.style.left=Math.max(10,Math.min(innerWidth-width-10,rect.left))+"px";
+    bubble.style.top=Math.max(10,Math.min(innerHeight-height-10,rect.bottom+6))+"px";
+  });});
+  document.addEventListener("pointerdown",e=>{if(helpOwner && !helpOwner.contains(e.target) && !$("helpPopover").contains(e.target)) closeHelp();});
+  document.addEventListener("keydown",e=>{if(e.key==="Escape" && helpOwner){e.preventDefault();e.stopPropagation();const owner=helpOwner;closeHelp();owner.focus();}},true);
+  window.addEventListener("resize",closeHelp);
+  document.querySelectorAll("dialog").forEach(dialog=>dialog.addEventListener("close",()=>{if(helpOwner && dialog.contains(helpOwner)) closeHelp();}));
+
+  function fitPreview() {
+    if(!state.background || !autoCollapse) return;
+    const header=document.querySelector("header").getBoundingClientRect();
+    const panel=document.querySelector(".panel").getBoundingClientRect();
+    document.documentElement.style.setProperty("--header-height",header.height+"px");
+    const stacked=document.body.classList.contains("horizontal") || innerWidth<=760;
+    const available=Math.max(60,innerHeight-header.height-(stacked?panel.height:0)-110);
+    const b=dims(state.background),maxWidth=Math.min(b.w,PREVIEW_EDGE,available*b.w/b.h);
+    document.documentElement.style.setProperty("--preview-width",maxWidth+"px");
+  }
+  function collapseOthers(item,items) {for(const sibling of items) if(sibling!==item) sibling.open=false;}
+  document.querySelectorAll(".panel details>summary").forEach(summary=>summary.addEventListener("click",e=>{
+    if(!autoCollapse) return;
+    e.preventDefault();
+    const item=summary.parentElement, opening=!item.open;
+    if(opening) collapseOthers(item,item.classList.contains("group")?groups:subgroups);
+    item.open=opening;
+    requestAnimationFrame(fitPreview);
+  }));
+  function enableAutoCollapse() {
+    const openGroups=groups.filter(group=>group.open && !group.hidden);
+    if(!document.body.classList.contains("horizontal") && openGroups.length>1) collapseOthers(openGroups.find(g=>g.contains(document.activeElement)) || openGroups[0],groups);
+    const openSubs=subgroups.filter(group=>group.open && !group.hidden);
+    if(openSubs.length>1) collapseOthers(openSubs.find(g=>g.contains(document.activeElement)) || openSubs[0],subgroups);
+    requestAnimationFrame(fitPreview);
+  }
+  $("autoCollapse").addEventListener("click",e=>{
+    autoCollapse=!autoCollapse;document.body.classList.toggle("compact",autoCollapse);
+    e.currentTarget.setAttribute("aria-pressed",String(autoCollapse));
+    const label=autoCollapse?"关闭自动收起":"开启自动收起";
+    e.currentTarget.setAttribute("aria-label",label);e.currentTarget.title=label;
+    if(autoCollapse) enableAutoCollapse();
+  });
+  window.addEventListener("resize",()=>{
+    if(autoCollapse && innerHeight<=550 && !document.body.classList.contains("horizontal") && !document.querySelector(".panel").contains(document.activeElement)) {
+      for(const group of groups) group.open=false;
+    }
+    fitPreview();
+  });
+  if(window.ResizeObserver) new ResizeObserver(fitPreview).observe(document.querySelector(".panel"));
+
+  function syncTabs() {
+    $("tabEditor").hidden=!selected;
+    $("tabEditor").textContent="编辑图层";
+    $("tabLayers").textContent="图层 "+effectiveLayers().length+" / 10";
+    for(const tab of tabs) {
+      const active=tab.getAttribute("aria-controls")===activeTab && !tab.hidden;
+      tab.setAttribute("aria-selected",String(active));tab.tabIndex=active?0:-1;
+    }
+  }
+  function showTab(id) {
+    const group=$(id);
+    if(!group || group.hidden) return;
+    closeHelp();
+    if(activeTab!==id) document.querySelector(".panel").scrollTop=0;
+    activeTab=id;
+    for(const item of groups) item.open=item===group;
+    syncTabs();
+  }
+
+  function makeCanvas(w,h) { const c=document.createElement("canvas"); c.width=w; c.height=h; return c; }
+  function defaultBackground() {
+    const c=makeCanvas(1200,800), x=c.getContext("2d");
+    const g=x.createLinearGradient(0,0,1200,800); g.addColorStop(0,"#eef4ff"); g.addColorStop(1,"#d1e4dc"); x.fillStyle=g; x.fillRect(0,0,1200,800);
+    x.fillStyle="#c6d9e8"; x.beginPath(); x.arc(1010,165,110,0,Math.PI*2); x.fill();
+    x.fillStyle="#a5c9bf"; x.beginPath(); x.moveTo(0,630); x.lineTo(265,345); x.lineTo(490,605); x.lineTo(720,365); x.lineTo(1200,760); x.lineTo(1200,800); x.lineTo(0,800); x.fill();
+    x.fillStyle="#fff"; x.font="bold 60px sans-serif"; x.fillText("WATERMARK PREVIEW",65,150);
+    x.font="28px sans-serif"; x.fillText("Choose your own background at any time",68,200);
+    return c;
+  }
+  const defaultWatermarkName="米章鱼全屏1.0_封面图效_无倍率.png";
+  let defaultWatermarkImage=null,loadedDefaultName=defaultWatermarkName;
+  function defaultWatermark() {return defaultWatermarkImage;}
+  function fallbackWatermark() {
+    const c=makeCanvas(300,120),x=c.getContext("2d");
+    x.fillStyle="rgba(31,59,114,.9)";x.beginPath();x.roundRect(4,4,292,112,25);x.fill();
+    x.strokeStyle="white";x.lineWidth=4;x.strokeRect(17,17,266,86);
+    x.textAlign="center";x.textBaseline="middle";x.font="bold 38px sans-serif";x.fillStyle="white";x.fillText("WATERMARK",150,60);
+    return c;
+  }
+  function dims(image) { return {w:image.naturalWidth || image.width, h:image.naturalHeight || image.height}; }
+  function isWatermark(layer) {return layer.mode==="tile" || layer.mode==="single" || layer.mode==="border";}
+  function rememberScale(layer,background=dims(state.background)) {
+    if(isWatermark(layer)) layer.scaleReference={area:background.w*background.h,width:layer.width,height:layer.height,gapX:layer.gapX,gapY:layer.gapY};
+  }
+  function rememberCenter(layer) {
+    if(layer.mode!=="single") return;
+    const b=dims(state.background);
+    layer.centerX=(layer.x+layer.width/2)/b.w;layer.centerY=(layer.y+layer.height/2)/b.h;
+  }
+  function applyBackground(image,name,entry=currentEntry()) {
+    const b=dims(image);
+    for(const layer of effectiveLayers(entry)) {
+      if(!isWatermark(layer)) continue;
+      if(layer.mode==="single" && layer.centerX===undefined) rememberCenter(layer);
+      if(!layer.scaleReference) rememberScale(layer);
+      const ref=layer.scaleReference,factor=Math.sqrt(b.w*b.h/ref.area);
+      layer.width=ref.width*factor;layer.height=ref.height*factor;
+      layer.gapX=ref.gapX*factor;layer.gapY=ref.gapY*factor;
+      if(layer.mode==="single") {layer.x=layer.centerX*b.w-layer.width/2;layer.y=layer.centerY*b.h-layer.height/2;}
+    }
+    state.background=image;state.bgName=name;
+  }
+  function discardBatch() {
+    if(batchUrl) URL.revokeObjectURL(batchUrl);
+    batchUrl=null;$("batchReady").hidden=true;$("batchReady").removeAttribute("href");
+    for(const url of batchImageUrls) URL.revokeObjectURL(url);
+    batchImageUrls=[];$("batchImagesReady").hidden=true;$("batchImageList").replaceChildren();$("batchImagesProgress").textContent="";
+  }
+  function showBackgrounds() {
+    const list=$("backgroundList");list.replaceChildren();
+    backgrounds.forEach((entry,index)=>{
+      const button=document.createElement("button");button.type="button";button.className="background-card";button.setAttribute("aria-pressed",String(index===currentBackground));button.title=entry.name;
+      const image=document.createElement("img");image.src=entry.thumb;image.alt="";
+      const label=document.createElement("span");label.textContent=entry.name;button.append(image,label);
+      button.addEventListener("click",()=>selectBackground(index));list.appendChild(button);
+    });
+    setBackgroundLoading(backgroundLoading);
+  }
+  function thumbnail(image) {
+    const d=dims(image),scale=Math.min(1,120/Math.max(d.w,d.h));
+    const c=makeCanvas(Math.max(1,Math.round(d.w*scale)),Math.max(1,Math.round(d.h*scale)));
+    c.getContext("2d").drawImage(image,0,0,c.width,c.height);return c.toDataURL("image/png");
+  }
+  async function decodeFile(file) {
+    const url=URL.createObjectURL(file);
+    try {
+      const image=new Image();image.src=url;await image.decode();
+      const d=dims(image);
+      if(!d.w || !d.h || d.w>MAX_DIMENSION || d.h>MAX_DIMENSION || d.w*d.h>MAX_PIXELS) throw new Error("图片过大：单边不能超过 "+MAX_DIMENSION+" 像素，总像素不能超过 "+MAX_PIXELS+"。");
+      return image;
+    } finally {URL.revokeObjectURL(url);}
+  }
+  async function selectBackground(index) {
+    const token=++loadTokens.background,entry=backgrounds[index];
+    setBackgroundLoading(true);
+    try {
+      const image=entry.image || await decodeFile(entry.file);
+      if(token!==loadTokens.background) return;
+      currentBackground=index;applyBackground(image,entry.name,entry);state.drag=null;updateSelectedForBackground();showBackgrounds();requestRender();
+    } catch(e) {if(token===loadTokens.background) setStatus("背景「"+entry.name+"」无法读取："+(e.message||"图片格式无效"));}
+    finally {if(token===loadTokens.background) setBackgroundLoading(false);}
+  }
+  async function loadBackgrounds(files) {
+    if(!files.length) return;
+    if(files.length>100) {setStatus("一次最多选择 100 张背景图片。");return;}
+    const token=++loadTokens.background,entries=[];
+    setBackgroundLoading(true);
+    setStatus("正在读取背景图片……");
+    try {
+      let first=null;
+      for(const file of files) {
+        if(!file.type.startsWith("image/")) throw new Error("「"+file.name+"」不是图片。");
+        let image;
+        try {image=await decodeFile(file);} catch(e) {throw new Error("「"+file.name+"」："+(e.message||"无法读取图片。"));}
+        if(token!==loadTokens.background) return;
+        entries.push({id:++backgroundSerial,name:file.name,file,thumb:thumbnail(image)});
+        if(!first) first=image;
+        await new Promise(resolve=>setTimeout(resolve,0));
+      }
+      if(token!==loadTokens.background) return;
+      if((layers.some(layer=>layer.backgroundId) || backgrounds.some(entry=>(entry.hiddenGlobals || []).length || (entry.order || []).length)) && !window.confirm("重新选择背景将移除原背景的独立图层、排序及公共层恢复选择，公共图层保留。是否继续？")) {setStatus("已取消更换背景。");return;}
+      layers=layers.filter(layer=>!layer.backgroundId);
+      backgrounds=entries;currentBackground=0;discardBatch();applyBackground(first,entries[0].name,entries[0]);updateSelectedForBackground();showBackgrounds();requestRender();
+    } catch(e) {if(token===loadTokens.background) setStatus(e.message || "背景图片无法读取。");}
+    finally {if(token===loadTokens.background) setBackgroundLoading(false);}
+  }
+  function resetWatermarkSize() {
+    const d=dims(state.watermark); state.width=Math.min(200,d.w); state.height=Math.max(1,Math.round(state.width*d.h/d.w));
+  }
+  function setLayerImage(layer,image,name,originSize) {
+    const d=dims(image),ref=layer.scaleReference,originFactor=ref?Math.sqrt(originSize.w*originSize.h/ref.area):1;
+    const oldWidth=ref?ref.width*originFactor:layer.width,oldHeight=ref?ref.height*originFactor:layer.height;
+    layer.watermark=image;layer.markName=name;layer.width=Math.min(200,d.w);layer.height=Math.max(1,Math.round(layer.width*d.h/d.w));
+    if(ref) {layer.gapX=ref.gapX*originFactor;layer.gapY=ref.gapY*originFactor;}
+    if(layer.mode==="single") {
+      if(layer.centerX===undefined) {layer.centerX=(layer.x+oldWidth/2)/originSize.w;layer.centerY=(layer.y+oldHeight/2)/originSize.h;}
+      layer.centerX+=(layer.width-oldWidth)/(2*originSize.w);
+      layer.centerY+=(layer.height-oldHeight)/(2*originSize.h);
+    }
+    rememberScale(layer,originSize);
+    if(effectiveLayers().includes(layer)) applyBackground(state.background,state.bgName);
+  }
+  function makeLayer(mode) {
+    const b=dims(state.background), watermark=defaultWatermark(), d=dims(watermark);
+    const layer={...fallback,id:++layerSerial,visible:true,mode,watermark,markName:loadedDefaultName,width:Math.min(200,d.w),height:Math.max(1,Math.round(Math.min(200,d.w)*d.h/d.w))};
+    if(mode==="mosaic") {layer.width=Math.max(1,Math.round(b.w*.5));layer.height=Math.max(1,Math.round(b.h*.12));layer.x=Math.round((b.w-layer.width)/2);layer.y=Math.round((b.h-layer.height)/2);layer.opacity=1;layer.lock=false;}
+    if(mode==="erase") {layer.width=layer.height=Math.max(1,Math.round(Math.min(b.w,b.h)*.3));layer.x=(b.w-layer.width)/2;layer.y=(b.h-layer.height)/2;layer.lock=false;}
+    rememberScale(layer,b);
+    return layer;
+  }
+  function updateLayers() {
+    const visibleLayers=effectiveLayers(),entry=currentEntry();
+    $("layerCount").textContent=visibleLayers.length+" / 10";
+    syncTabs();
+    const full=visibleLayers.length>=10 || ($("newLayerScope").value==="global" && backgrounds.some(bg=>effectiveLayers(bg).length>=10));
+    $("addWatermark").disabled=$("addMosaic").disabled=full;
+    $("addErase").disabled=visibleLayers.length>=10;
+    const list=$("layerList"); list.replaceChildren();
+    [...visibleLayers].reverse().forEach(layer=>{
+      const row=document.createElement("div"); row.className="layer-row";
+      const choose=document.createElement("button"); choose.type="button";choose.className="layer-select";
+      const name=(layer.backgroundId?"[当前背景] ":"[公共] ")+(layer.mode==="mosaic"?"马赛克条 ":layer.mode==="erase"?"擦脸 ":"水印 ")+layer.id;
+      const fullName=name+(layer.mode==="mosaic" || layer.mode==="erase"?"":" · "+layer.markName);
+      choose.textContent=name;choose.setAttribute("aria-label",fullName);choose.setAttribute("aria-pressed",String(layer===selected));choose.title=fullName;
+      choose.addEventListener("click",()=>{selected=layer;state.drag=null;syncMode();syncInputs();updateLayers();requestRender();});row.appendChild(choose);
+      const actions=document.createElement("div");actions.className="layer-actions";row.appendChild(actions);
+      function action(text,title,fn,disabled) {
+        const paths={"🔒":"M7 10V7a5 5 0 0 1 10 0v3 M5 10h14v11H5z M12 14v3","👁":"M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12z M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6","○":"M3 3l18 18 M10 6.2A12 12 0 0 1 12 6c6.5 0 10 6 10 6a14 14 0 0 1-3 3.5 M6.3 7.3A14 14 0 0 0 2 12s3.5 6 10 6c1 0 2-.15 2.8-.4","↑":"M12 19V5 M6 11l6-6 6 6","↓":"M12 5v14 M6 13l6 6 6-6","×":"M6 6l12 12 M18 6L6 18"};
+        const b=document.createElement("button"),svg=document.createElementNS("http://www.w3.org/2000/svg","svg"),path=document.createElementNS("http://www.w3.org/2000/svg","path");
+        b.type="button";b.title=title;b.setAttribute("aria-label",title);b.disabled=!!disabled;
+        svg.setAttribute("viewBox","0 0 24 24");svg.setAttribute("aria-hidden","true");path.setAttribute("d",paths[text]);svg.appendChild(path);b.appendChild(svg);
+        b.addEventListener("click",fn);actions.appendChild(b);
+      }
+      if(!layer.backgroundId) action("🔒","锁定到当前背景（创建独立版本）",()=>{
+        const copy={...layer,id:++layerSerial,backgroundId:entry.id,overrideOf:layer.id,loadToken:0};
+        layers.splice(layers.indexOf(layer)+1,0,copy);
+        if(entry.order) entry.order=entry.order.map(id=>id===layer.id?copy.id:id);
+        selected=copy;syncMode();syncInputs();updateLayers();requestRender();
+      });
+      action(layer.visible?"👁":"○",layer.visible?"隐藏图层":"显示图层",()=>{layer.visible=!layer.visible;updateLayers();requestRender();});
+      const i=visibleLayers.indexOf(layer);
+      function move(delta) {const order=visibleLayers.map(item=>item.id);[order[i],order[i+delta]]=[order[i+delta],order[i]];entry.order=order;updateLayers();requestRender();}
+      action("↑","上移图层",()=>move(1),i===visibleLayers.length-1);
+      action("↓","下移图层",()=>move(-1),i===0);
+      action("×","删除图层",()=>{
+        if(layer.backgroundId && layer.overrideOf && layers.some(item=>item.id===layer.overrideOf && !item.backgroundId)) {
+          pendingDelete={layer,entry};$("deleteVersionDialog").showModal();
+        } else deleteLayer(layer,entry,true);
+      });
+      list.appendChild(row);
+    });
+    for(const id of entry.hiddenGlobals || []) {
+      const layer=layers.find(item=>item.id===id && !item.backgroundId);
+      if(!layer) continue;
+      const button=document.createElement("button");button.type="button";button.textContent="恢复公共图层 "+layer.id;
+      button.disabled=visibleLayers.length>=10;
+      button.addEventListener("click",()=>{entry.hiddenGlobals=entry.hiddenGlobals.filter(item=>item!==id);selected=layer;applyBackground(state.background,state.bgName,entry);updateSelectedForBackground();requestRender();});
+      list.appendChild(button);
+    }
+  }
+  let pendingDelete=null;
+  function deleteLayer(layer,entry,restore) {
+    const index=layers.indexOf(layer);if(index<0) return;
+    layers.splice(index,1);
+    if(layer.backgroundId && layer.overrideOf) {
+      if(!restore) {entry.hiddenGlobals=entry.hiddenGlobals || [];if(!entry.hiddenGlobals.includes(layer.overrideOf)) entry.hiddenGlobals.push(layer.overrideOf);}
+      if(entry.order) entry.order=entry.order.map(id=>id===layer.id?layer.overrideOf:id);
+    } else for(const bg of backgrounds) {if(bg.order) bg.order=bg.order.filter(id=>id!==layer.id);if(bg.hiddenGlobals) bg.hiddenGlobals=bg.hiddenGlobals.filter(id=>id!==layer.id);}
+    if(selected===layer) selected=restore?layers.find(item=>item.id===layer.overrideOf) || null:null;
+    state.drag=null;applyBackground(state.background,state.bgName,entry);updateSelectedForBackground();requestRender();
+  }
+  function finishDelete(restore) {
+    if(pendingDelete) deleteLayer(pendingDelete.layer,pendingDelete.entry,restore);
+    pendingDelete=null;$("deleteVersionDialog").close();
+  }
+  $("deleteRestore").addEventListener("click",()=>finishDelete(true));
+  $("deleteHide").addEventListener("click",()=>finishDelete(false));
+  $("deleteCancel").addEventListener("click",()=>{pendingDelete=null;$("deleteVersionDialog").close();});
+  $("deleteVersionDialog").addEventListener("cancel",()=>{pendingDelete=null;});
+  function addLayer(mode) {
+    const local=mode==="erase" || $("newLayerScope").value==="local";
+    if((local?[currentEntry()]:backgrounds).some(entry=>effectiveLayers(entry).length>=10)) {setStatus("每张背景最多支持 10 个图层；请先删除图层。");return;}
+    selected=makeLayer(mode);if(local) selected.backgroundId=currentEntry().id;
+    layers.push(selected);syncMode();syncInputs();updateLayers();requestRender();
+  }
+  $("newLayerScope").addEventListener("change",updateLayers);
+  function setStatus(message) { $("status").textContent=message; }
+  function syncInputs() {
+    const b=dims(state.background);
+    $("backgroundInfo").textContent=state.bgName+" · "+b.w+" × "+b.h+" 像素";
+    $("previewInfo").textContent="画布 "+b.w+" × "+b.h+" 像素";
+    if(!selected) return;
+    for (const key of controls) {
+      const value=state[{markWidth:"width",markHeight:"height",posX:"x",posY:"y"}[key] || key];
+      $(key).value=value>0 && value<.5?Number(value.toPrecision(3)):Math.round(value);
+    }
+    $("opacity").value=Math.round(state.opacity*100);$("blendMode").value=state.blendMode;$("lockRatio").checked=state.lock;
+    $("offset").value=String(state.offset);$("offsetDirection").value=state.offsetDirection;$("colorMode").value=state.colorMode;$("customColors").value=state.customColors;$("blockSize").value=state.blockSize;
+    $("opacityValue").textContent=Math.round(state.opacity*100)+"%";
+    $("feather").value=state.feather;$("featherValue").textContent=state.feather+"%";
+    $("widthRatio").textContent="水印宽度 / 背景宽度："+(state.width/dims(state.background).w*100).toFixed(2)+"%";
+    const w=dims(state.watermark);
+    $("watermarkInfo").textContent=state.markName+" · "+w.w+" × "+w.h+" 像素";
+  }
+  function syncMode() {
+    $("layerEditor").hidden=!selected;
+    if(!selected) {
+      if(document.body.classList.contains("horizontal") && activeTab==="layerEditor") {showTab("layersGroup");$("tabLayers").focus();}
+      syncTabs();return;
+    }
+    const mosaic=state.mode==="mosaic",erase=state.mode==="erase";
+    $("editorTitle").textContent=erase?"编辑擦脸图层":mosaic?"编辑马赛克条":"编辑水印图层";
+    $("watermarkControls").hidden=mosaic || erase;$("appearanceControls").hidden=erase;$("eraseControls").hidden=!erase;$("blendLabel").hidden=mosaic;$("blockLabel").hidden=!mosaic;$("lockLabel").hidden=mosaic || erase;$("widthRatio").hidden=mosaic || erase;
+    $("widthLabel").textContent=erase?"直径（像素）":"宽度（像素）";$("heightLabel").hidden=erase;
+    document.querySelectorAll("[data-mode]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.mode===state.mode)));
+    $("sizeControls").hidden=state.mode==="border"; $("tileControls").hidden=state.mode!=="tile"; $("singleControls").hidden=state.mode!=="single" && !mosaic && !erase;
+    $("customColorsLabel").hidden=state.colorMode!=="custom";
+    syncTabs();
+    wrap.classList.toggle("draggable",(state.mode==="single" || mosaic || erase) && selected.visible);
+  }
+  function tilePlan() {
+    const b=dims(state.background), sx=state.width+state.gapX, sy=state.height+state.gapY;
+    const vertical=state.offsetDirection==="vertical";
+    const rows=Math.ceil(b.h/sy)+(vertical?1:0), columns=Math.ceil(b.w/sx)+(vertical?0:1);
+    return {sx,sy,rows,columns,upperBound:rows*columns};
+  }
+  function palette() {
+    if (state.colorMode==="original") return [];
+    if (state.colorMode==="bw") return ["#000000","#ffffff"];
+    if (state.colorMode==="rgb") return ["#ff3030","#21b354","#3978ff"];
+    const colors=state.customColors.split(/[,，\s]+/).filter(Boolean);
+    if (!colors.length || colors.length>12 || colors.some(c=>!/^#[0-9a-f]{6}$/i.test(c))) throw new Error("自定义颜色请输入 1–12 个六位十六进制颜色，例如 #000000, #ffffff。");
+    return colors;
+  }
+  function paintLayer(target, scale, isolated=false) {
+    const b=dims(state.background), p=state.mode==="tile"?tilePlan():null;
+    if(state.mode==="mosaic") {
+      const x=Math.max(0,state.x),y=Math.max(0,state.y),right=Math.min(b.w,state.x+state.width),bottom=Math.min(b.h,state.y+state.height);
+      if(right<=x || bottom<=y) return;
+      const w=right-x,h=bottom-y,sw=Math.max(1,Math.ceil(w/state.blockSize)),sh=Math.max(1,Math.ceil(h/state.blockSize));
+      if(sw*sh>4000000) throw new Error("马赛克缓存过大，请增大块大小或缩小马赛克条。");
+      const tile=makeCanvas(sw,sh),t=tile.getContext("2d");if(!t) throw new Error("无法创建马赛克，请缩小范围。");
+      t.drawImage(state.background,x,y,w,h,0,0,sw,sh);
+      target.save();target.globalAlpha=state.opacity;target.globalCompositeOperation="source-over";target.imageSmoothingEnabled=false;
+      target.drawImage(tile,0,0,sw,sh,x*scale,y*scale,w*scale,h*scale);target.restore();return;
+    }
+    if (p && p.upperBound>MAX_TILES) throw new Error("平铺数量超过安全上限（"+MAX_TILES+" 个），请增大水印或间距后再预览和导出。");
+    const colors=state.mode==="tile"?palette():[];
+    if(colors.length*state.width*state.height>MAX_TINT_PIXELS) throw new Error("着色水印占用内存过大，请缩小水印、减少颜色数量或选择原图颜色。");
+    // Generate tints at the actual rendered tile size, not the uploaded image size.
+    const sources=colors.map(color=>{
+      const source=makeCanvas(Math.max(1,Math.ceil(state.width*scale)),Math.max(1,Math.ceil(state.height*scale)));
+      const x=source.getContext("2d"); if(!x) throw new Error("无法创建着色画布，请缩小水印或减少颜色数量。");
+      x.drawImage(state.watermark,0,0,source.width,source.height);
+      x.globalCompositeOperation="source-in"; x.fillStyle=color; x.fillRect(0,0,source.width,source.height); return source;
+    });
+    target.save();
+    try {
+      target.globalAlpha=state.opacity;
+      target.globalCompositeOperation=isolated?"source-over":state.blendMode;
+      if(target.globalCompositeOperation!==(isolated?"source-over":state.blendMode)) throw new Error("浏览器不支持当前混合模式，请选择其他模式。");
+      if(state.mode==="border") target.drawImage(state.watermark,0,0,b.w*scale,b.h*scale);
+      else if(state.mode==="single") target.drawImage(state.watermark,state.x*scale,state.y*scale,state.width*scale,state.height*scale);
+      else if(state.offsetDirection==="horizontal") {
+        for(let row=0; row<p.rows; row++) {
+          const shift=(row*state.offset*p.sx)%p.sx;
+          const first=shift===0?0:shift-p.sx;
+          for(let col=0, x=first; x<b.w; col++,x=first+col*p.sx) {
+            if(x+state.width<=0) continue;
+            const image=sources.length?sources[(row+col)%sources.length]:state.watermark;
+            target.drawImage(image,x*scale,row*p.sy*scale,state.width*scale,state.height*scale);
+          }
+        }
+      } else {
+        for(let col=0; col<p.columns; col++) {
+          const shift=(col*state.offset*p.sy)%p.sy;
+          const first=shift===0?0:shift-p.sy;
+          for(let row=0,y=first; y<b.h; row++,y=first+row*p.sy) {
+            if(y+state.height<=0) continue;
+            const image=sources.length?sources[(row+col)%sources.length]:state.watermark;
+            target.drawImage(image,col*p.sx*scale,y*scale,state.width*scale,state.height*scale);
+          }
+        }
+      }
+    } finally { target.restore(); }
+  }
+  function eraseWatermark(target,layer,scale) {
+    const radius=layer.width*scale/2,x=(layer.x+layer.width/2)*scale,y=(layer.y+layer.height/2)*scale;
+    target.save();target.globalCompositeOperation="destination-out";
+    if(layer.feather===0) {target.fillStyle="#000";target.beginPath();target.arc(x,y,radius,0,Math.PI*2);target.fill();}
+    else {
+      const gradient=target.createRadialGradient(x,y,radius*(1-layer.feather/100),x,y,radius);
+      gradient.addColorStop(0,"rgba(0,0,0,1)");gradient.addColorStop(1,"rgba(0,0,0,0)");
+      target.fillStyle=gradient;target.fillRect(x-radius,y-radius,radius*2,radius*2);
+    }
+    target.restore();
+  }
+  function paint(target,scale,background) {
+    const b=dims(state.background);
+    target.save();
+    try {
+      const active=effectiveLayers().filter(layer=>layer.visible);
+      let totalTiles=0;
+      for(const layer of active) if(layer.mode==="tile") {renderLayer=layer;totalTiles+=tilePlan().upperBound;}
+      renderLayer=null;
+      if(totalTiles>MAX_TILES) throw new Error("可见图层平铺总数超过安全上限（"+MAX_TILES+" 个），请增大水印或间距、隐藏图层后再预览和导出。");
+      target.drawImage(state.background,0,0,b.w*scale,b.h*scale);
+      let scratch=null, scratchContext=null;
+      for(let i=0;i<active.length;i++) {
+        const layer=active[i];if(layer.mode==="erase") continue;
+        const erasers=layer.mode==="mosaic"?[]:active.slice(i+1).filter(item=>item.mode==="erase");
+        renderLayer=layer;
+        try {
+          if(!erasers.length) paintLayer(target,scale);
+          else {
+            if(!scratch) {scratch=makeCanvas(target.canvas.width,target.canvas.height);scratchContext=scratch.getContext("2d");if(!scratchContext) throw new Error("无法创建擦脸缓存，请尝试较小的图片。");}
+            scratchContext.clearRect(0,0,scratch.width,scratch.height);
+            paintLayer(scratchContext,scale,true);
+            for(const eraser of erasers) eraseWatermark(scratchContext,eraser,scale);
+            target.save();
+            try {target.globalCompositeOperation=layer.blendMode;if(target.globalCompositeOperation!==layer.blendMode) throw new Error("浏览器不支持当前混合模式，请选择其他模式。");target.drawImage(scratch,0,0);}
+            finally {target.restore();}
+          }
+        } catch(e) {throw new Error("图层 "+layer.id+"："+e.message);} finally {renderLayer=null;}
+      }
+      if(scratch) {scratch.width=1;scratch.height=1;}
+      if(background) {target.globalAlpha=1;target.globalCompositeOperation="destination-over";target.fillStyle=background;target.fillRect(0,0,b.w*scale,b.h*scale);}
+    } finally {renderLayer=null;target.restore();}
+  }
+  function selection() {
+    const el=$("selection"), b=dims(state.background);
+    if(!selected || !selected.visible || (state.mode!=="single" && state.mode!=="mosaic" && state.mode!=="erase") || state.renderError) {el.style.display="none";return;}
+    el.classList.toggle("circle",state.mode==="erase");
+    el.style.display="block"; el.style.left=(state.x/b.w*100)+"%"; el.style.top=(state.y/b.h*100)+"%";
+    el.style.width=(state.width/b.w*100)+"%"; el.style.height=(state.height/b.h*100)+"%";
+  }
+  function render() {
+    scheduled=0; syncInputs();
+    const b=dims(state.background), scale=Math.min(1,PREVIEW_EDGE/Math.max(b.w,b.h));
+    canvas.width=Math.max(1,Math.round(b.w*scale)); canvas.height=Math.max(1,Math.round(b.h*scale));
+    // Preserve the actual background aspect ratio despite integer preview dimensions.
+    wrap.style.width=Math.min(b.w,PREVIEW_EDGE)+"px"; canvas.style.aspectRatio=b.w+" / "+b.h;
+    state.renderError="";
+    try { paint(ctx,canvas.width/b.w); setStatus(""); }
+    catch(e) { state.renderError=e.message || "无法绘制图片，请尝试较小的图片。"; ctx.clearRect(0,0,canvas.width,canvas.height); ctx.drawImage(state.background,0,0,canvas.width,canvas.height); setStatus(state.renderError); }
+    setBackgroundLoading(backgroundLoading);selection();fitPreview();
+  }
+  function requestRender() { if(batchUrl || batchImageUrls.length) discardBatch();if(!scheduled) scheduled=requestAnimationFrame(render); }
+  function updateNumber(key) {
+    const field=$(key), value=Number(field.value), [min,max]=limits[key];
+    if(field.value.trim()==="" || !Number.isFinite(value)) return;
+    const n=Math.round(Math.min(max,Math.max(min,value)));
+    const prop={markWidth:"width",markHeight:"height",posX:"x",posY:"y"}[key] || key;
+    state[prop]=n;
+    if(state.mode==="erase" && key==="markWidth") state.height=n;
+    if(state.lock && (key==="markWidth" || key==="markHeight")) {
+      const d=dims(state.watermark);
+      if(key==="markWidth") state.height=Math.min(MAX_DIMENSION,Math.max(1,Math.round(n*d.h/d.w)));
+      else state.width=Math.min(MAX_DIMENSION,Math.max(1,Math.round(n*d.w/d.h)));
+    }
+    if(["markWidth","markHeight","gapX","gapY"].includes(key)) rememberScale(selected);
+    rememberCenter(selected);
+    requestRender();
+  }
+  async function loadImage(file, kind) {
+    if(!file) return;
+    if(!file.type.startsWith("image/")) { setStatus("请选择图片文件。"); return; }
+    const layer=kind==="watermark"?selected:null;
+    if(kind==="watermark" && !layer) return;
+    const originSize=dims(state.background);
+    const token=kind==="background"?++loadTokens.background:(layer.loadToken=(layer.loadToken||0)+1), url=URL.createObjectURL(file);
+    if(layer){pendingWatermarks++;setBackgroundLoading(backgroundLoading);}
+    try {
+      const image=new Image(); image.src=url; await image.decode();
+      if(token!==(kind==="background"?loadTokens.background:layer.loadToken) || (layer && !layers.includes(layer))) return;
+      const d=dims(image);
+      if(!d.w || !d.h || d.w>MAX_DIMENSION || d.h>MAX_DIMENSION || d.w*d.h>MAX_PIXELS) throw new Error("图片过大：单边不能超过 "+MAX_DIMENSION+" 像素，总像素不能超过 "+MAX_PIXELS+"。");
+      if(kind==="background") { state.background=image; state.bgName=file.name; }
+      else {setLayerImage(layer,image,file.name,originSize);updateLayers();}
+      requestRender();
+    } catch(e) { if(token===(kind==="background"?loadTokens.background:layer.loadToken)) setStatus(e.message && e.message.startsWith("图片过大")?e.message:"图片无法读取，请选择有效的 JPG 或 PNG 图片。"); }
+    finally {URL.revokeObjectURL(url);if(layer){pendingWatermarks--;setBackgroundLoading(backgroundLoading);}}
+  }
+  function center() { const b=dims(state.background); state.x=Math.round((b.w-state.width)/2); state.y=Math.round((b.h-state.height)/2); rememberCenter(selected);requestRender(); }
+  function point(e) { const rect=canvas.getBoundingClientRect(), b=dims(state.background); return {x:(e.clientX-rect.left)*b.w/rect.width,y:(e.clientY-rect.top)*b.h/rect.height}; }
+  $("layoutToggle").addEventListener("click",e=>{
+    const horizontal=document.body.classList.toggle("horizontal");
+    if(horizontal) {
+      sidebarOpen=Object.fromEntries(groups.map(group=>[group.id,group.open]));
+      for(const group of groups) {
+        const tab=tabs.find(item=>item.getAttribute("aria-controls")===group.id);
+        group.setAttribute("role","tabpanel");group.setAttribute("aria-labelledby",tab.id);
+      }
+      showTab(!selected && activeTab==="layerEditor"?"layersGroup":activeTab);
+    } else {
+      for(const group of groups) {group.open=!!sidebarOpen[group.id];group.removeAttribute("role");group.removeAttribute("aria-labelledby");}
+    }
+    e.currentTarget.setAttribute("aria-pressed",String(horizontal));
+    const label=horizontal?"切换至侧栏布局":"切换至上方横向布局";
+    e.currentTarget.textContent=horizontal?"<":"^";e.currentTarget.title=label;e.currentTarget.setAttribute("aria-label",label);
+    if(autoCollapse) enableAutoCollapse();
+  });
+  for(const tab of tabs) tab.addEventListener("click",()=>showTab(tab.getAttribute("aria-controls")));
+  $("tabBackground").parentElement.addEventListener("keydown",e=>{
+    if(!["ArrowLeft","ArrowRight","Home","End"].includes(e.key)) return;
+    const available=tabs.filter(tab=>!tab.hidden), index=available.indexOf(document.activeElement);
+    if(index<0) return;
+    const next=e.key==="Home"?0:e.key==="End"?available.length-1:(index+(e.key==="ArrowRight"?1:-1)+available.length)%available.length;
+    e.preventDefault();available[next].focus();showTab(available[next].getAttribute("aria-controls"));
+  });
+  document.querySelectorAll("[data-mode]").forEach(b=>b.addEventListener("click",()=>{state.mode=b.dataset.mode;rememberCenter(selected);syncMode();updateLayers();requestRender();}));
+  $("addWatermark").addEventListener("click",()=>addLayer("tile"));
+  $("addMosaic").addEventListener("click",()=>addLayer("mosaic"));
+  $("addErase").addEventListener("click",()=>addLayer("erase"));
+  $("backgroundFile").addEventListener("change",e=>{loadBackgrounds([...e.target.files]);e.target.value="";});
+  $("watermarkFile").addEventListener("change",e=>{loadImage(e.target.files[0],"watermark");e.target.value="";});
+  $("defaultBackground").addEventListener("click",()=>{loadTokens.background++;setBackgroundLoading(false);let index=backgrounds.findIndex(entry=>entry.isDefault);if(index<0){const image=defaultBackground();index=backgrounds.length;backgrounds.push({id:++backgroundSerial,name:"默认背景",image,thumb:thumbnail(image),isDefault:true});}currentBackground=index;applyBackground(backgrounds[index].image,"默认背景",backgrounds[index]);updateSelectedForBackground();showBackgrounds();requestRender();});
+  $("defaultWatermark").addEventListener("click",()=>{selected.loadToken=(selected.loadToken||0)+1;state.watermark=defaultWatermark();state.markName=loadedDefaultName;resetWatermarkSize();rememberScale(selected);rememberCenter(selected);updateLayers();requestRender();});
+  controls.forEach(key=>{$(key).addEventListener("input",()=>updateNumber(key));$(key).addEventListener("change",()=>{updateNumber(key);syncInputs();});});
+  $("lockRatio").addEventListener("change",e=>{state.lock=e.target.checked;if(state.lock) updateNumber("markWidth");});
+  $("opacity").addEventListener("input",e=>{state.opacity=Number(e.target.value)/100;requestRender();});
+  $("feather").addEventListener("input",e=>{state.feather=Number(e.target.value);requestRender();});
+  $("blockSize").addEventListener("input",e=>{const value=Number(e.target.value);if(e.target.value!=="" && Number.isFinite(value)) {state.blockSize=Math.round(Math.max(1,Math.min(512,value)));requestRender();}});
+  $("blockSize").addEventListener("change",syncInputs);
+  $("blendMode").addEventListener("change",e=>{state.blendMode=e.target.value;requestRender();});
+  $("format").addEventListener("change",()=>{if(batchUrl || batchImageUrls.length) discardBatch();});
+  $("offset").addEventListener("change",e=>{state.offset=Number(e.target.value);requestRender();});
+  $("offsetDirection").addEventListener("change",e=>{state.offsetDirection=e.target.value;requestRender();});
+  $("colorMode").addEventListener("change",e=>{state.colorMode=e.target.value;$("customColorsLabel").hidden=state.colorMode!=="custom";requestRender();});
+  $("customColors").addEventListener("input",e=>{state.customColors=e.target.value;requestRender();});
+  let folderAssets=[],folderUrls=[];
+  function showLibrary() {
+    const builtIn=Array.isArray(window.WATERMARK_ASSETS)?window.WATERMARK_ASSETS:[];
+    const entries=[...builtIn,...folderAssets], grid=$("assetGrid");grid.replaceChildren();
+    $("libraryInfo").textContent="内置 "+builtIn.length+" 张，手动选择 "+folderAssets.length+" 张。"+(!builtIn.length?"未找到内置素材包，请选择素材文件夹。":"");
+    for(const entry of entries) {
+      const card=document.createElement("button");card.type="button";card.className="asset-card";
+      const img=document.createElement("img");img.loading="lazy";img.src=entry.thumb||entry.src;img.alt="";card.appendChild(img);
+      const name=document.createElement("span");name.textContent=entry.name;card.appendChild(name);
+      const category=document.createElement("span");category.className="meta";category.textContent=entry.category?"类别 "+entry.category+" 提示":"未分类";card.appendChild(category);
+      if(entry.note){const note=document.createElement("span");note.className="meta";note.textContent=entry.note;card.appendChild(note);}
+      card.addEventListener("click",async()=>{
+        const layer=selected,originSize=dims(state.background),token=layer.loadToken=(layer.loadToken||0)+1;
+        pendingWatermarks++;setBackgroundLoading(backgroundLoading);
+        try {
+          const image=new Image();image.src=entry.src;await image.decode();
+          if(token!==layer.loadToken || !layers.includes(layer)) return;
+          const d=dims(image);
+          if(!d.w || !d.h || d.w>MAX_DIMENSION || d.h>MAX_DIMENSION || d.w*d.h>MAX_PIXELS) throw new Error("素材过大：单边最多 16384、总计最多 4000 万像素。");
+          setLayerImage(layer,image,entry.name,originSize);
+          $("libraryDialog").close();updateLayers();requestRender();
+        } catch(e) {$("libraryInfo").textContent=e.message || "素材无法读取，请重新选择。";}
+        finally {pendingWatermarks--;setBackgroundLoading(backgroundLoading);}
+      });
+      grid.appendChild(card);
+    }
+  }
+  $("openLibrary").addEventListener("click",()=>{showLibrary();$("libraryDialog").showModal();});
+  $("closeLibrary").addEventListener("click",()=>$("libraryDialog").close());
+  $("assetFolder").addEventListener("change",e=>{
+    for(const url of folderUrls) URL.revokeObjectURL(url);
+    folderUrls=[];folderAssets=[];
+    for(const file of e.target.files) if(file.type.startsWith("image/")) {
+      const src=URL.createObjectURL(file);folderUrls.push(src);
+      const parts=(file.webkitRelativePath||file.name).split("/");
+      const hint=parts.find(part=>/^0?[123]$/.test(part));
+      folderAssets.push({name:file.name,src,category:hint?String(Number(hint)):""});
+    }
+    e.target.value="";showLibrary();
+  });
+  let pickerImage=null;
+  function openPicker(kind) {
+    pickerImage=state[kind];
+    const d=dims(pickerImage), scale=1400/Math.max(d.w,d.h);
+    const c=$("pickerCanvas"); c.width=Math.max(1,Math.round(d.w*scale)); c.height=Math.max(1,Math.round(d.h*scale));
+    const x=c.getContext("2d");
+    if(!x) {setStatus("无法打开取色画布，请尝试较小的图片。");return;}
+    x.imageSmoothingEnabled=false; x.drawImage(pickerImage,0,0,c.width,c.height);
+    $("pickerTitle").textContent=kind==="background"?"从背景原图取色":"从水印原图取色";
+    $("pickerStatus").textContent=""; $("pickerDialog").showModal();
+  }
+  $("pickBackground").addEventListener("click",()=>openPicker("background"));
+  $("pickWatermark").addEventListener("click",()=>openPicker("watermark"));
+  $("closePicker").addEventListener("click",()=>$("pickerDialog").close());
+  $("pickerCanvas").addEventListener("pointerdown",e=>{
+    if(e.pointerType==="mouse" && e.button!==0) return;
+    e.preventDefault();
+    const rect=e.currentTarget.getBoundingClientRect(), d=dims(pickerImage);
+    const px=Math.min(d.w-1,Math.max(0,Math.floor((e.clientX-rect.left)/rect.width*d.w)));
+    const py=Math.min(d.h-1,Math.max(0,Math.floor((e.clientY-rect.top)/rect.height*d.h)));
+    const sample=makeCanvas(1,1), x=sample.getContext("2d");
+    if(!x) {$("pickerStatus").textContent="无法读取原图颜色，请重试。";return;}
+    try {
+      x.drawImage(pickerImage,px,py,1,1,0,0,1,1);
+      const rgba=x.getImageData(0,0,1,1).data;
+      if(rgba[3]===0) {$("pickerStatus").textContent="此像素完全透明，请选择有颜色的区域。";return;}
+      const colors=$("customColors").value.split(/[,，\s]+/).filter(Boolean);
+      if(colors.length>=12) {$("pickerStatus").textContent="颜色已达 12 个上限，请先取消并从列表删除颜色。";return;}
+      colors.push("#"+Array.from(rgba.slice(0,3),v=>v.toString(16).padStart(2,"0")).join(""));
+      state.customColors=colors.join(", "); $("customColors").value=state.customColors; $("pickerDialog").close(); requestRender();
+    } catch(error) {$("pickerStatus").textContent="无法读取原图颜色，请尝试重新导入图片。";}
+  });
+  $("centerMark").addEventListener("click",center);
+  wrap.addEventListener("pointerdown",e=>{
+    if(!selected || !selected.visible || (state.mode!=="single" && state.mode!=="mosaic" && state.mode!=="erase") || state.renderError || (e.pointerType==="mouse" && e.button!==0)) return;
+    const p=point(e), resize=e.target===$("handle");
+    if(!resize && (p.x<state.x || p.x>state.x+state.width || p.y<state.y || p.y>state.y+state.height)) return;
+    if(!resize && state.mode==="erase" && Math.hypot(p.x-state.x-state.width/2,p.y-state.y-state.height/2)>state.width/2) return;
+    e.preventDefault(); wrap.setPointerCapture(e.pointerId);
+    state.drag={id:e.pointerId,resize,start:p,x:state.x,y:state.y,w:state.width,h:state.height};
+  });
+  wrap.addEventListener("pointermove",e=>{
+    const d=state.drag;if(!d || d.id!==e.pointerId)return; e.preventDefault();
+    const p=point(e),dx=p.x-d.start.x,dy=p.y-d.start.y;
+    if(d.resize) {
+      if(state.mode==="erase") {
+        state.width=state.height=Math.max(1,Math.min(MAX_DIMENSION,Math.round(d.w+(dx+dy)/2)));
+      } else if(state.lock) {
+        const ratio=dims(state.watermark).w/dims(state.watermark).h;
+        const factor=Math.max(.001,Math.abs(dx/d.w)>=Math.abs(dy/d.h)?(d.w+dx)/d.w:(d.h+dy)/d.h);
+        state.width=Math.max(1,Math.min(MAX_DIMENSION,Math.round(d.w*factor),Math.floor(MAX_DIMENSION*ratio)));
+        state.height=Math.max(1,Math.min(MAX_DIMENSION,Math.round(state.width/ratio)));
+      } else {state.width=Math.max(1,Math.min(MAX_DIMENSION,Math.round(d.w+dx)));state.height=Math.max(1,Math.min(MAX_DIMENSION,Math.round(d.h+dy)));}
+    } else {state.x=Math.max(-100000,Math.min(100000,Math.round(d.x+dx)));state.y=Math.max(-100000,Math.min(100000,Math.round(d.y+dy)));}
+    if(d.resize) rememberScale(selected);
+    rememberCenter(selected);
+    requestRender();
+  });
+  function endDrag(e) {if(state.drag && state.drag.id===e.pointerId) state.drag=null;}
+  wrap.addEventListener("pointerup",endDrag);wrap.addEventListener("pointercancel",endDrag);wrap.addEventListener("lostpointercapture",endDrag);
+  $("download").addEventListener("click",()=>{
+    if(state.busy || backgroundLoading || pendingWatermarks || state.renderError) return;
+    state.busy=true; $("download").disabled=true; setStatus("正在生成图片，请稍候……");
+    setTimeout(()=>{
+      try {
+        const b=dims(state.background), output=makeCanvas(b.w,b.h), out=output.getContext("2d");
+        if(!out) throw new Error("无法创建导出画布，请尝试较小的背景图片。");
+        const type=$("format").value; paint(out,1,type==="image/jpeg"?"#ffffff":null);
+        output.toBlob(blob=>{
+          state.busy=false; $("download").disabled=!!state.renderError;
+          if(!blob) {setStatus("图片导出失败，请尝试较小的背景图片。");return;}
+          const url=URL.createObjectURL(blob), a=document.createElement("a");
+          a.href=url; a.download="watermarked."+ (type==="image/jpeg"?"jpg":"png"); document.body.appendChild(a);a.click();a.remove();
+          setTimeout(()=>URL.revokeObjectURL(url),60000); setStatus("图片已生成。如果未自动下载，请检查浏览器下载设置。");
+        },type,.92);
+      } catch(e) {state.busy=false;$("download").disabled=!!state.renderError;setStatus(e.message || "图片导出失败，请尝试较小的背景图片。");}
+    },30);
+  });
+  const crcTable=Uint32Array.from({length:256},(_,n)=>{for(let k=0;k<8;k++) n=(n&1)?(0xedb88320^(n>>>1)):(n>>>1);return n>>>0;});
+  async function crc32(bytes) {
+    let crc=0xffffffff;
+    for(let start=0;start<bytes.length;start+=1048576) {
+      const end=Math.min(start+1048576,bytes.length);
+      for(let i=start;i<end;i++) crc=crcTable[(crc^bytes[i])&255]^(crc>>>8);
+      await new Promise(resolve=>setTimeout(resolve,0));
+    }
+    return (crc^0xffffffff)>>>0;
+  }
+  function zipHeader(size) {const bytes=new Uint8Array(size);return [bytes,new DataView(bytes.buffer)];}
+  async function zipImages(entries) {
+    const encoder=new TextEncoder(),chunks=[],central=[];let offset=0,centralSize=0;
+    for(const entry of entries) {
+      const name=encoder.encode(entry.name),bytes=new Uint8Array(await entry.blob.arrayBuffer()),crc=await crc32(bytes);
+      if(offset+bytes.length>536870912) throw new Error("批量 ZIP 超过 512 MB，请分批导出。");
+      const [local,l]=zipHeader(30+name.length);
+      l.setUint32(0,0x04034b50,true);l.setUint16(4,20,true);l.setUint16(6,0x800,true);l.setUint16(12,0x21,true);l.setUint32(14,crc,true);l.setUint32(18,bytes.length,true);l.setUint32(22,bytes.length,true);l.setUint16(26,name.length,true);local.set(name,30);
+      const [directory,d]=zipHeader(46+name.length);
+      d.setUint32(0,0x02014b50,true);d.setUint16(4,20,true);d.setUint16(6,20,true);d.setUint16(8,0x800,true);d.setUint16(14,0x21,true);d.setUint32(16,crc,true);d.setUint32(20,bytes.length,true);d.setUint32(24,bytes.length,true);d.setUint16(28,name.length,true);d.setUint32(42,offset,true);directory.set(name,46);
+      chunks.push(local,entry.blob);central.push(directory);offset+=local.length+bytes.length;centralSize+=directory.length;
+    }
+    const [end,e]=zipHeader(22);e.setUint32(0,0x06054b50,true);e.setUint16(8,entries.length,true);e.setUint16(10,entries.length,true);e.setUint32(12,centralSize,true);e.setUint32(16,offset,true);
+    return new Blob([...chunks,...central,end],{type:"application/zip"});
+  }
+  function exportBlob(output,type) {
+    return new Promise((resolve,reject)=>output.toBlob(blob=>!blob?reject(new Error("图片编码失败，请尝试较小的图片。")):blob.type!==type?reject(new Error("浏览器不支持所选图片格式。")):resolve(blob),type,.92));
+  }
+  function showBatchImages(entries) {
+    const list=$("batchImageList"),fragment=document.createDocumentFragment();
+    for(const entry of entries) {
+      const url=URL.createObjectURL(entry.blob);batchImageUrls.push(url);
+      const row=document.createElement("div"),name=document.createElement("span"),download=document.createElement("a"),open=document.createElement("a");
+      row.className="batch-item";name.textContent=entry.name;
+      download.href=url;download.download=entry.name;download.textContent="下载";download.setAttribute("aria-label","下载 "+entry.name);
+      open.href=url;open.target="_blank";open.rel="noopener";open.textContent="打开";open.setAttribute("aria-label","打开 "+entry.name+"，可长按保存");
+      row.append(name,download,open);fragment.appendChild(row);
+    }
+    list.replaceChildren(fragment);$("batchImagesProgress").textContent="已生成 "+entries.length+" / "+entries.length+" 张，请逐张保存。";
+    $("batchImagesReady").hidden=false;
+  }
+  $("batchDialog").addEventListener("cancel",event=>event.preventDefault());
+  async function generateBatch(asZip) {
+    const batchBackgrounds=backgrounds.filter(entry=>!entry.isDefault);
+    if(state.busy || backgroundLoading || pendingWatermarks || batchBackgrounds.length<2) return;
+    if(scheduled) {cancelAnimationFrame(scheduled);render();}
+    if(state.renderError) return;
+    discardBatch();state.busy=true;setBackgroundLoading(backgroundLoading);
+    const dialog=$("batchDialog"),savedImage=state.background,savedName=state.bgName;
+    const positions=layers.map(layer=>({layer,x:layer.x,y:layer.y,width:layer.width,height:layer.height,gapX:layer.gapX,gapY:layer.gapY}));
+    const entries=[],type=$("format").value;
+    let totalSize=0;
+    try {
+      dialog.showModal();
+      for(let i=0;i<batchBackgrounds.length;i++) {
+        const entry=batchBackgrounds[i];$("batchProgress").textContent="正在处理 "+(i+1)+" / "+batchBackgrounds.length+"："+entry.name;
+        await new Promise(resolve=>setTimeout(resolve,0));
+        const image=entry.image || await decodeFile(entry.file);
+        renderBackground=entry;applyBackground(image,entry.name,entry);
+        const b=dims(image),output=makeCanvas(b.w,b.h),out=output.getContext("2d");
+        if(!out) throw new Error("无法创建导出画布，请尝试较小的图片。");
+        try {paint(out,1,type==="image/jpeg"?"#ffffff":null);} catch(e) {throw new Error("「"+entry.name+"」："+e.message);}
+        const blob=await exportBlob(output,type);
+        const base=entry.name.replace(/\.[^.]+$/,"").replace(/[\\/:*?"<>|\x00-\x1f]/g,"_").slice(0,100) || "图片";
+        entries.push({name:String(i+1).padStart(3,"0")+"_"+base+"."+(type==="image/jpeg"?"jpg":"png"),blob});
+        totalSize+=blob.size;
+        if(totalSize>536870912) throw new Error("批量结果超过 512 MB，请分批导出。");
+        output.width=1;output.height=1;
+      }
+      if(asZip) {
+        $("batchProgress").textContent="正在打包 "+entries.length+" 张图片……";
+        const zip=await zipImages(entries);batchUrl=URL.createObjectURL(zip);$("batchReady").href=batchUrl;$("batchReady").hidden=false;
+        setStatus("ZIP 已生成，请点击下载。");
+      } else {
+        showBatchImages(entries);setStatus("图片已生成，请逐张下载或打开保存。");
+      }
+    } catch(e) {discardBatch();setStatus("批量生成失败："+(e.message||"请尝试减少图片数量。"));}
+    finally {
+      renderBackground=null;state.background=savedImage;state.bgName=savedName;for(const p of positions) {Object.assign(p.layer,{x:p.x,y:p.y,width:p.width,height:p.height,gapX:p.gapX,gapY:p.gapY});}
+      state.busy=false;if(dialog.open) dialog.close();showBackgrounds();
+    }
+  }
+  $("batchDownload").addEventListener("click",()=>generateBatch(true));
+  $("batchImages").addEventListener("click",()=>generateBatch(false));
+  async function initialize() {
+    try {
+      const assets=Array.isArray(window.WATERMARK_ASSETS)?window.WATERMARK_ASSETS:[];
+      const asset=assets.find(item=>item.name===defaultWatermarkName && item.category==="2");
+      if(!asset || !asset.src) throw new Error("素材包中没有指定的默认水印。");
+      const image=new Image();image.src=asset.src;await image.decode();
+      if(!image.naturalWidth || !image.naturalHeight) throw new Error("默认水印图片无效。");
+      defaultWatermarkImage=image;
+      $("startupStatus").hidden=true;
+    } catch(error) {
+      defaultWatermarkImage=fallbackWatermark();loadedDefaultName="临时示例水印";
+      $("startupStatus").textContent="无法加载指定默认水印："+(error.message || "图片无法解码。")+" 当前使用临时示例，请手动选择水印，或将 watermark-assets.js 放在本页面同一文件夹后重新打开。";
+    }
+    state.background=defaultBackground();backgrounds=[{id:++backgroundSerial,name:"默认背景",image:state.background,thumb:thumbnail(state.background),isDefault:true}];selected=makeLayer("tile");layers.push(selected);syncMode();syncInputs();updateLayers();showBackgrounds();render();enableAutoCollapse();if(innerHeight<=550) for(const group of groups) group.open=false;fitPreview();
+    document.querySelector("header").inert=false;document.querySelector("main").inert=false;
+  }
+  initialize();
+})();
+</script>
+</body>
+</html>
